@@ -162,6 +162,9 @@ unsafe fn configure_split_viewport(game_instance: *mut UObject) {
         if (*object).IsA_str("GameMapsSettings") {
             set_property(object, "bUseSplitscreen", true);
             set_property(object, "TwoPlayerSplitscreenLayout", TWO_PLAYER_LAYOUT);
+            // Reserve local player 0 for keyboard/mouse. The first connected
+            // gamepad is assigned to local player 1 (the second split-screen view).
+            set_property(object, "bOffsetPlayerGamepadIds", true);
         }
     }
 
