@@ -155,6 +155,7 @@ unsafe fn current_game_is_standalone() -> bool {
 unsafe fn configure_split_viewport(game_instance: *mut UObject) {
     // Update the active settings object(s) using reflected property offsets rather
     // than hard-coded C++ structure offsets.
+    let mut input_mapping_configured = false;
     for object in GObjects().iter() {
         if object.is_null() {
             continue;
@@ -164,8 +165,13 @@ unsafe fn configure_split_viewport(game_instance: *mut UObject) {
             set_property(object, "TwoPlayerSplitscreenLayout", TWO_PLAYER_LAYOUT);
             // Reserve local player 0 for keyboard/mouse. The first connected
             // gamepad is assigned to local player 1 (the second split-screen view).
-            set_property(object, "bOffsetPlayerGamepadIds", true);
+            input_mapping_configured |= set_property(object, "bOffsetPlayerGamepadIds", true);
         }
+    }
+    if input_mapping_configured {
+        br_print!("Split Screen: keyboard/mouse reserved for player 1; first gamepad routed to player 2");
+    } else {
+        br_print!("Split Screen: WARNING - bOffsetPlayerGamepadIds was not found; keyboard/gamepad routing may not be correct");
     }
 
     let mut matched_viewport = false;
