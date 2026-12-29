@@ -5,7 +5,7 @@ An experimental native DLL mod for the Brick Rigs 1.11.x line. The mod uses the 
 ## What this build implements
 
 - Attempts to add a **Split Screen** button to the main menu's existing native button panel. It uses the game's own menu button factory and the original Quick Game callback, so the control inherits the game's menu styling rather than drawing a fake overlay.
-- After a standalone map is loaded, enables Unreal's two-player split viewport, sets the viewport's maximum local-player count to two, and asks `UGameInstance::DebugCreatePlayer(1)` to create local player 2. This first build automatically activates in standalone maps (not only when the added menu button is used).
+- After a standalone map is loaded, enables Unreal's two-player split viewport, sets the viewport's maximum local-player count to two, enables `bOffsetPlayerGamepadIds` ("Skip Assigning Gamepad to Player 1"), and asks `UGameInstance::DebugCreatePlayer(1)` to create local player 2. This reserves Player 1 for keyboard/mouse and routes the first connected gamepad to Player 2. This first build automatically activates in standalone maps (not only when the added menu button is used).
 - Avoids creating a second local player when the active world has a network driver.
 - Uses reflected property lookup for `bUseSplitscreen`, `TwoPlayerSplitscreenLayout`, and `MaxSplitscreenPlayers`; it does not hard-code object field offsets.
 
@@ -13,7 +13,7 @@ An experimental native DLL mod for the Brick Rigs 1.11.x line. The mod uses the 
 
 This is an **experimental first implementation**, not a verified finished release. It has not been run inside the current Brick Rigs executable, and this environment does not have the Rust Windows toolchain installed, so no local DLL build or in-game validation was possible. The GitHub Actions workflow compiles and packages the DLL when this project is pushed to GitHub.
 
-The Split Screen menu entry routes through the game's existing Quick Game action. This first build automatically creates player 2 in standalone maps even if the original Quick Game button was used; there is not yet a separate on/off menu toggle. The current UI integration relies on the menu retaining the reflected `WBP_Menu_C`, `GetButtonPanel`, `MenuButtonPanelWidget::CreateButton`, and `OnClickedQuickGame` names. If 1.11's UI overhaul renamed these, the mod logs that it could not add the control. The actual second-player path depends on the game accepting `DebugCreatePlayer(1)` in standalone play. Controller 2 is expected to be the second XInput controller; keyboard-sharing is not implemented.
+The Split Screen menu entry routes through the game's existing Quick Game action. This first build automatically creates player 2 in standalone maps even if the original Quick Game button was used; there is not yet a separate on/off menu toggle. The current UI integration relies on the menu retaining the reflected `WBP_Menu_C`, `GetButtonPanel`, `MenuButtonPanelWidget::CreateButton`, and `OnClickedQuickGame` names. If 1.11's UI overhaul renamed these, the mod logs that it could not add the control. The actual second-player path depends on the game accepting `DebugCreatePlayer(1)` in standalone play. With Skip Assigning Gamepad to Player 1 enabled, Player 1 remains keyboard/mouse and the first connected controller is routed to Player 2.
 
 Do not use this experimental build in online sessions as a substitute for proper network multiplayer. Back up saves and remove the DLL if the game becomes unstable.
 
