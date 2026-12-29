@@ -75,15 +75,30 @@ struct CreateButtonParams {
     return_value: *mut UObject,
 }
 
-unsafe fn set_property<T: Copy>(object: *mut UObject, property_name: &'static str, value: T) -> bool {
+unsafe fn find_property(object: *mut UObject, property_name: &'static str) -> *const brickrust::ue::fproperty::FProperty {
     if object.is_null() {
-        return false;
+        return core::ptr::null();
     }
     let class = (*object).class_private;
     if class.is_null() {
-        return false;
+        return core::ptr::null();
     }
-    let property = (*class).ustruct.GetProperty_str(property_name);
+    let wanted = FName::search_str(property_name);
+    if wanted.comparison_index == 0 {
+        return core::ptr::null();
+    }
+    let mut property = (*class).ustruct.property_link;
+    while !property.is_null() {
+        if (*property).field.name_private.comparison_index == wanted.comparison_index {
+            return property;
+        }
+        property = (*property).property_link_next;
+    }
+    core::ptr::null()
+}
+
+unsafe fn set_property<T: Copy>(object: *mut UObject, property_name: &'static str, value: T) -> bool {
+    let property = find_property(object, property_name);
     if property.is_null() {
         return false;
     }
@@ -93,14 +108,7 @@ unsafe fn set_property<T: Copy>(object: *mut UObject, property_name: &'static st
 }
 
 unsafe fn get_property<T: Copy>(object: *mut UObject, property_name: &'static str) -> Option<T> {
-    if object.is_null() {
-        return None;
-    }
-    let class = (*object).class_private;
-    if class.is_null() {
-        return None;
-    }
-    let property = (*class).ustruct.GetProperty_str(property_name);
+    let property = find_property(object, property_name);
     if property.is_null() {
         return None;
     }
@@ -130,10 +138,11 @@ unsafe fn find_active_game_instance() -> *mut UObject {
 unsafe fn current_game_is_standalone() -> bool {
     // Do not inject a second local player into a remote multiplayer client or
     // a listen server. In UE4, a standalone UWorld has no NetDriver.
-    let world_object = GWorld() as *mut UObject;
-    if world_object.is_null() {
+    let world = GWorld() as *mut brickrust::ue::gameplay::world::UWorld;
+    if world.is_null() {
         return false;
     }
+    let world_object = world as *mut UObject;
     match get_property::<*mut UObject>(world_object, "NetDriver") {
         Some(net_driver) => net_driver.is_null(),
         None => {
