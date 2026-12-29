@@ -1,0 +1,42 @@
+name: Build Brick Rigs Split Screen
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust and Windows GNU target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - name: Install MinGW linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64
+      - name: Build mod DLL
+        run: cargo build --release --target x86_64-pc-windows-gnu
+      - name: Package install ZIP
+        run: |
+          mkdir -p package/brickworks
+          cp target/x86_64-pc-windows-gnu/release/brickrigs_splitscreen.dll package/brickworks/
+          cp README.md package/
+          cp LICENSE package/
+          cd package
+          zip -r ../BrickRigs-SplitScreen-Install.zip .
+      - name: Upload mod ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrickRigs-SplitScreen-Install
+          path: BrickRigs-SplitScreen-Install.zip
+          if-no-files-found: error
+          retention-days: 30
