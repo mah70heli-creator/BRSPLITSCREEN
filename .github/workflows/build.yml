@@ -102,8 +102,14 @@ jobs:
           cp "$MOD_DLL" package/brickworks/
           cp "$BW_DLL" package/BrickRigs/Binaries/Win64/
           cp "$XINPUT_DLL" package/BrickRigs/Binaries/Win64/
-          cp /usr/x86_64-w64-mingw32/bin/libgcc_s_seh-1.dll package/
-          cp /usr/x86_64-w64-mingw32/bin/libwinpthread-1.dll package/
+          for dll in libgcc_s_seh-1.dll libwinpthread-1.dll; do
+            DLL_PATH="$(x86_64-w64-mingw32-gcc -print-file-name="$dll")"
+            if [[ ! -f "$DLL_PATH" ]]; then
+              DLL_PATH="$(find /usr -type f -name "$dll" -print -quit)"
+            fi
+            test -n "$DLL_PATH" && test -f "$DLL_PATH"
+            cp "$DLL_PATH" package/
+          done
           cp README.md LICENSE package/
           cd package
           zip -r ../BrickRigs-SplitScreen-Install.zip .
