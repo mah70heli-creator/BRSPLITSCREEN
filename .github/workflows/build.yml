@@ -63,9 +63,33 @@ jobs:
               raise SystemExit("BrickRust workspace member list changed; update the workflow before building")
           path.write_text(text.replace(marker, replacement, 1))
           PY
-      - name: Build BrickRust runtime and mod DLLs
+      - name: Prepare Brickworks runtime link staging
         working-directory: brickrust-src
-        run: cargo build --workspace --release --target x86_64-pc-windows-gnu --features brickworks_impl/impl
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("brickworks/build.rs")
+          text = path.read_text()
+          marker = "fn main() {"
+          addition = 'fn main() {\n    println!("cargo:rerun-if-env-changed=BRICKWORKS_NO_LINK");\n    if std::env::var_os("BRICKWORKS_NO_LINK").is_some() { return; }'
+          if marker not in text:
+              raise SystemExit("Unexpected Brickworks build.rs; inspect before patching")
+          path.write_text(text.replace(marker, addition, 1))
+          PY
+      - name: Build Brickworks runtime
+        working-directory: brickrust-src
+        run: |
+          BRICKWORKS_NO_LINK=1 cargo build -p brickworks_impl --release --target x86_64-pc-windows-gnu --features impl
+          TARGET=target/x86_64-pc-windows-gnu/release
+          IMPORT_LIB="$(find "$TARGET/build" -type f -name libbrickworks.dll.a | head -n 1)"
+          test -n "$IMPORT_LIB"
+          mkdir -p "$TARGET/build/deps"
+          cp "$IMPORT_LIB" "$TARGET/build/deps/libbrickworks.dll.a"
+      - name: Build split-screen mod and XInput proxy
+        working-directory: brickrust-src
+        run: |
+          env -u BRICKWORKS_NO_LINK cargo build -p brickrigs_splitscreen --release --target x86_64-pc-windows-gnu
+          cargo build -p xinput1_3 --release --target x86_64-pc-windows-gnu
       - name: Package install ZIP
         shell: bash
         run: |
