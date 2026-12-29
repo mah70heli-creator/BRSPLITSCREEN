@@ -29,7 +29,7 @@ pub extern "C" fn mod_info() -> ModInfo {
     ModInfo {
         name: b"Brick Rigs Split Screen\0".as_ptr(),
         description: b"Adds a Split Screen entry and creates a second local player for standalone maps. Experimental for Brick Rigs 1.11.x.\0".as_ptr(),
-        version: b"0.1.0\0".as_ptr(),
+        version: b"0.1.1\0".as_ptr(),
         game_version: TARGET_GAME_VERSION.as_ptr(),
         authors: b"OpenAI\0".as_ptr(),
     }
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn mod_init() {
     brickrust::hook_construct_uobject(on_object_constructed);
     brickrust::hook_post_engine_init(on_engine_initialized);
     brickrust::hook_post_load_map(on_map_loaded);
-    br_print!("Brick Rigs Split Screen 0.1.0 initialized; targeting Brick Rigs 1.11.x");
+    br_print!("Brick Rigs Split Screen 0.1.1 initialized; P1=keyboard/mouse, P2=gamepad");
 }
 
 #[repr(C)]
