@@ -1,4 +1,4 @@
-# Brick Rigs Split Screen (experimental)
+# Brick Rigs Split Screen 0.1.1 (experimental)
 
 An experimental native DLL mod for the Brick Rigs 1.11.x line. The mod uses the current `brickrust` / `brickworks` Rust modding API rather than the uploaded BR-SDK C++ headers, which are mapped to Brick Rigs 1.10.7.
 
