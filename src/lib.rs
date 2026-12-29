@@ -15,7 +15,7 @@ use brickrust::ue::coreuobject::GObjects;
 
 set_module_name!(b"brickrigs_splitscreen\0");
 
-const TARGET_GAME_VERSION: &[u8] = b"1.11.2\0";
+const TARGET_GAME_VERSION: &[u8] = b"1.11.5\0";
 const PLAYER_TWO_CONTROLLER_ID: i32 = 1;
 const MAX_SPLITSCREEN_PLAYERS: i32 = 2;
 // Unreal Engine's ETwoPlayerSplitScreenType: Horizontal = 0, Vertical = 1.
@@ -79,7 +79,11 @@ unsafe fn set_property<T: Copy>(object: *mut UObject, property_name: &'static st
     if object.is_null() {
         return false;
     }
-    let property = (*object).GetProperty_str::<T>(property_name);
+    let class = (*object).class_private;
+    if class.is_null() {
+        return false;
+    }
+    let property = (*class).ustruct.GetProperty_str(property_name);
     if property.is_null() {
         return false;
     }
@@ -92,7 +96,11 @@ unsafe fn get_property<T: Copy>(object: *mut UObject, property_name: &'static st
     if object.is_null() {
         return None;
     }
-    let property = (*object).GetProperty_str::<T>(property_name);
+    let class = (*object).class_private;
+    if class.is_null() {
+        return None;
+    }
+    let property = (*class).ustruct.GetProperty_str(property_name);
     if property.is_null() {
         return None;
     }
@@ -122,11 +130,10 @@ unsafe fn find_active_game_instance() -> *mut UObject {
 unsafe fn current_game_is_standalone() -> bool {
     // Do not inject a second local player into a remote multiplayer client or
     // a listen server. In UE4, a standalone UWorld has no NetDriver.
-    let world = GWorld() as *mut brickrust::ue::gameplay::world::UWorld;
-    if world.is_null() {
+    let world_object = GWorld() as *mut UObject;
+    if world_object.is_null() {
         return false;
     }
-    let world_object = &mut (*world).uobject as *mut UObject;
     match get_property::<*mut UObject>(world_object, "NetDriver") {
         Some(net_driver) => net_driver.is_null(),
         None => {
@@ -235,7 +242,7 @@ unsafe fn add_main_menu_button(menu: *mut UObject) -> bool {
         return false;
     };
     let click_function = FName::search_str("OnClickedQuickGame");
-    if click_function.is_none() {
+    if click_function.comparison_index == 0 {
         br_print!("Split Screen: OnClickedQuickGame was not found on the menu");
         return false;
     }
@@ -269,7 +276,9 @@ unsafe fn try_add_menu_button() {
     }
     if MAIN_MENU.is_null() {
         for object in GObjects().iter() {
-            if !object.is_null() && (*object).IsA_str("WBP_Menu_C") {
+            if !object.is_null()
+                && !(*object).object_flags.contains(EObjectFlags::RF_ClassDefaultObject)
+                && (*object).IsA_str("WBP_Menu_C") {
                 MAIN_MENU = object;
                 break;
             }
@@ -285,6 +294,9 @@ unsafe fn on_object_constructed(_params: *mut FStaticConstructObjectParameters, 
         return;
     }
     let object = object as *mut UObject;
+    if (*object).object_flags.contains(EObjectFlags::RF_ClassDefaultObject) {
+        return;
+    }
     if MAIN_MENU.is_null() && (*object).IsA_str("WBP_Menu_C") {
         MAIN_MENU = object;
     }
