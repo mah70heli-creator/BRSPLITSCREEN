@@ -11,7 +11,7 @@ An experimental native DLL mod for the Brick Rigs 1.11.x line. The mod uses the 
 
 ## Important limitations
 
-This is an **experimental first implementation**, not a verified finished release. It has not been run inside the current Brick Rigs executable, and this environment does not have the Rust Windows toolchain installed, so no local DLL build or in-game validation was possible. The GitHub Actions workflow compiles and packages the DLL when this project is pushed to GitHub.
+This is an **experimental first implementation**, not a verified finished release. GitHub Actions has successfully compiled the DLLs and packaged the installation ZIP, but the mod has not yet been run inside the current Brick Rigs executable.
 
 The Split Screen menu entry routes through the game's existing Quick Game action. This first build automatically creates player 2 in standalone maps even if the original Quick Game button was used; there is not yet a separate on/off menu toggle. The current UI integration relies on the menu retaining the reflected `WBP_Menu_C`, `GetButtonPanel`, `MenuButtonPanelWidget::CreateButton`, and `OnClickedQuickGame` names. If 1.11's UI overhaul renamed these, the mod logs that it could not add the control. The actual second-player path depends on the game accepting `DebugCreatePlayer(1)` in standalone play. With Skip Assigning Gamepad to Player 1 enabled, Player 1 remains keyboard/mouse and the first connected controller is routed to Player 2.
 
@@ -31,12 +31,12 @@ This DLL requires the BrickRust/Brickworks loader runtime to already be installe
 
 `brickworks/brickrigs_splitscreen.dll`
 
-into the `Brick Rigs/brickworks/` folder in your Steam installation. The loader's `brickworks.dll` and XInput proxy are separate runtime components; this mod ZIP intentionally does not replace them.
+into the root of your Brick Rigs installation, preserving the included folders. The ZIP includes the mod DLL, Brickworks runtime, XInput proxy, and MinGW runtime libraries. Back up the existing files before replacing anything; do not overwrite a newer `brickworks.dll` or `xinput1_3.dll` you already use without keeping a backup.
 
 ## Current source compatibility
 
 - Target API: BrickRust `0.1.0+br1.11.5`, feature `br_1_11`.
-- Target game line: Brick Rigs 1.11.x (the `mod_info` string is set to 1.11.2 and runtime mismatch is warning-only).
+- Target game line: Brick Rigs 1.11.x (the `mod_info` string is set to 1.11.5 and runtime mismatch is warning-only).
 - Uploaded `BR-SDK-master.zip`: version-mapped to 1.10.7; retained as reference, not used as the build dependency.
 
 ## Troubleshooting
