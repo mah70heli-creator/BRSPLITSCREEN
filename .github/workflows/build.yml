@@ -13,24 +13,74 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out source
+      - name: Check out split-screen mod
         uses: actions/checkout@v4
+      - name: Check out BrickRust runtime source
+        uses: actions/checkout@v4
+        with:
+          repository: KoT3isGood/brickrust
+          path: brickrust-src
       - name: Install Rust and Windows GNU target
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-gnu
-      - name: Install MinGW linker
+      - name: Install MinGW linker and runtime
         run: |
           sudo apt-get update
           sudo apt-get install -y mingw-w64
-      - name: Build mod DLL
-        run: cargo build --release --target x86_64-pc-windows-gnu
-      - name: Package install ZIP
+      - name: Add mod to BrickRust workspace
+        shell: bash
         run: |
-          mkdir -p package/brickworks
-          cp target/x86_64-pc-windows-gnu/release/brickrigs_splitscreen.dll package/brickworks/
-          cp README.md package/
-          cp LICENSE package/
+          mkdir -p brickrust-src/mods/brickrigs_splitscreen/src
+          cp src/lib.rs brickrust-src/mods/brickrigs_splitscreen/src/lib.rs
+          cat > brickrust-src/mods/brickrigs_splitscreen/Cargo.toml <<'EOF'
+          [package]
+          name = "brickrigs_splitscreen"
+          version = "0.1.0"
+          edition = "2021"
+          license = "MIT"
+
+          [lib]
+          crate-type = ["dylib"]
+
+          [dependencies]
+          brickrust = { path = "../..", features = ["br_1_11"] }
+          brickworks = { path = "../../brickworks" }
+
+          [profile.release]
+          opt-level = 3
+          lto = true
+          codegen-units = 1
+          panic = "abort"
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("brickrust-src/Cargo.toml")
+          text = path.read_text()
+          marker = 'members = [ "macros", "brickworks", "brickworks_impl", "xinput_proxy" , "brmk_plugin"]'
+          replacement = 'members = [ "macros", "brickworks", "brickworks_impl", "xinput_proxy" , "brmk_plugin", "mods/brickrigs_splitscreen"]'
+          if marker not in text:
+              raise SystemExit("BrickRust workspace member list changed; update the workflow before building")
+          path.write_text(text.replace(marker, replacement, 1))
+          PY
+      - name: Build BrickRust runtime and mod DLLs
+        working-directory: brickrust-src
+        run: cargo build --workspace --release --target x86_64-pc-windows-gnu --features brickworks_impl/impl
+      - name: Package install ZIP
+        shell: bash
+        run: |
+          TARGET=brickrust-src/target/x86_64-pc-windows-gnu/release
+          MOD_DLL="$(find "$TARGET" -type f -name brickrigs_splitscreen.dll | head -n 1)"
+          BW_DLL="$(find "$TARGET" -type f -name brickworks.dll | head -n 1)"
+          XINPUT_DLL="$(find "$TARGET" -type f -name xinput1_3.dll | head -n 1)"
+          test -n "$MOD_DLL" && test -n "$BW_DLL" && test -n "$XINPUT_DLL"
+          mkdir -p package/brickworks package/BrickRigs/Binaries/Win64
+          cp "$MOD_DLL" package/brickworks/
+          cp "$BW_DLL" package/BrickRigs/Binaries/Win64/
+          cp "$XINPUT_DLL" package/BrickRigs/Binaries/Win64/
+          cp /usr/x86_64-w64-mingw32/bin/libgcc_s_seh-1.dll package/
+          cp /usr/x86_64-w64-mingw32/bin/libwinpthread-1.dll package/
+          cp README.md LICENSE package/
           cd package
           zip -r ../BrickRigs-SplitScreen-Install.zip .
       - name: Upload mod ZIP
