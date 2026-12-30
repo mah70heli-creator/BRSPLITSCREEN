@@ -316,9 +316,8 @@ unsafe fn menu_thread() {
         }
         was_down = down;
 
-        let mut msg = core::mem::MaybeUninit::<Msg>::zeroed();
-        while PeekMessageW(msg.as_mut_ptr(), core::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
-            let msg = msg.assume_init();
+        let mut msg: Msg = core::mem::zeroed();
+        while PeekMessageW(&mut msg, core::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
