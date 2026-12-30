@@ -1,43 +1,53 @@
-# Brick Rigs Split Screen 0.1.2 (experimental)
+# Brick Rigs Split Screen 0.1.3 (experimental)
 
-An experimental native DLL mod targeting Brick Rigs 1.11.5 through the BrickRust / Brickworks Rust modding API. The uploaded BR-SDK headers target an older game build and are not used.
+An experimental native mod for the Brick Rigs 1.11.x line, built against the BrickRust / Brickworks API.
 
-## What this build does
+## Features
 
-- Tries to add a **Split Screen** entry to the native main-menu button panel. It uses the existing Quick Game action; the split-screen setup activates automatically after a standalone map loads.
-- Enables Unreal's two-player split viewport and horizontal layout.
-- Sets `bOffsetPlayerGamepadIds` (Skip Assigning Gamepad to Player 1), reserving human Player 1 for keyboard/mouse and routing the first connected gamepad to human Player 2.
-- Uses Brick Rigs' local-player flow: `UGameplayStatics::CreatePlayer(Player1Controller, -1, true)`, followed by the game's `Add input mapping` function on the second controller.
-- Finds an unlocked vehicle class from `GameInstance.CarUnlocks`, spawns a second vehicle next to Player 1's vehicle, and possesses it with Player 2's controller.
-- Retries setup after map load as later player and pawn objects are constructed, because the map-load callback can occur before Player 1 is ready.
-- Refuses to inject a second local player into a world with a network driver.
+- Adds a **Split Screen** launch entry to the main menu. It starts the existing Quick Game flow with split screen enabled.
+- Press **F8** at any time to open the separate Split Screen settings panel.
+- The F8 panel enables/disables split screen and changes the layout between horizontal (top/bottom) and vertical (left/right).
+- Player 1 is reserved for keyboard and mouse. The first connected gamepad is assigned to Player 2.
+- The mod uses Brick Rigs' local-player creation flow, adds the game's player input mapping, and attempts to spawn an unlocked second vehicle for Player 2.
+- Setup retries as player/controller/pawn objects are created after map load.
 
-## Experimental status and limitations
+## Logging and loader diagnostics
 
-GitHub Actions successfully compiled the Windows DLLs and created the installation ZIP. This package has **not** been validated in a live Brick Rigs session. The current Split Screen menu entry reuses Quick Game rather than opening a separate configuration screen. The menu widget names, reflected CarUnlocks fields, controller input mapping, and second vehicle possession still require in-game testing against the user's exact game build.
+The build now writes two different logs:
 
-The mod only targets standalone/local play. Do not use it as a substitute for network multiplayer. Back up existing files before installation and remove the mod if it causes instability.
+- `Brickworks.txt` in the **Brick Rigs installation root**. It contains the loader's mod scan and the mod's `Split Screen:` messages.
+- `brickworks_loader.log` beside `xinput1_3.dll`, normally `BrickRigs/Binaries/Win64/brickworks_loader.log`. It confirms whether the XInput proxy was loaded and whether it successfully loaded the adjacent `brickworks.dll`.
+
+If `brickworks_loader.log` does not appear at all after launching the game, the game is not loading the supplied XInput proxy. If it says `brickworks.dll loaded` but there is no `Brickworks.txt`, send the loader log; the issue is in the Brickworks initialization path. If `Brickworks.txt` exists, send both logs.
 
 ## Install
 
 1. Close Brick Rigs.
-2. Back up any existing `brickworks.dll`, `xinput1_3.dll`, `brickrigs_splitscreen.dll`, `libgcc_s_seh-1.dll`, and `libwinpthread-1.dll`.
-3. Extract the **inner** `BrickRigs-SplitScreen-Install.zip` from the downloaded GitHub Actions artifact into the Brick Rigs installation root, preserving folders.
-4. Connect one gamepad before starting a standalone Quick Game. Player 1 should use keyboard/mouse; the first controller should be Player 2.
+2. Back up existing `BrickRigs/Binaries/Win64/brickworks.dll`, `xinput1_3.dll`, and any existing mod DLLs.
+3. Extract the **inner** `BrickRigs-SplitScreen-Install.zip` from the downloaded Actions artifact into the Brick Rigs installation root, preserving folder structure.
+4. The installed layout should look like this:
 
-If you already have a newer Brickworks loader or XInput proxy, do not overwrite it without checking compatibility; the ZIP includes those runtime DLLs for a self-contained install.
+```text
+Brick Rigs/
+├── brickworks/
+│   └── brickrigs_splitscreen.dll
+├── BrickRigs/
+│   └── Binaries/
+│       └── Win64/
+│           ├── brickworks.dll
+│           └── xinput1_3.dll
+├── libgcc_s_seh-1.dll
+└── libwinpthread-1.dll
+```
+
+The runtime libraries are also copied beside the game binaries to cover Windows DLL dependency resolution.
+
+Start Brick Rigs, press **F8** to open the panel, choose the layout and enable split screen, then start a standalone Quick Game. Connect the gamepad before launching the match.
+
+## Important limitations
+
+This release is compile-verified, not yet validated in a live Brick Rigs session. The Split Screen main-menu entry currently starts the native Quick Game flow rather than opening an Unreal UMG settings page; the F8 settings panel is a separate Windows overlay. The exact menu widget names, vehicle unlock reflection, and final player possession/display behavior still require an in-game test. The mod is for standalone/local play only, not online multiplayer.
 
 ## Build
 
-The GitHub Actions workflow targets `x86_64-pc-windows-gnu` and builds against BrickRust's `br_1_11` feature. Download the `BrickRigs-SplitScreen-Install` artifact from a successful run.
-
-## Troubleshooting
-
-Check the Brickworks log for messages beginning with `Split Screen:`. In particular:
-
-- `Player 1 controller was not found`: the game mode had not created Player 1 when the retry ran.
-- `Add input mapping function was not found`: the game's Blueprint function name differs from the expected name.
-- `CarUnlocks` or vehicle-spawn messages: the current game build's reflected vehicle data differs from this implementation.
-- `Player 2 setup completed`: the mod created the second controller and possessed its spawned vehicle, but the display/input path still needs live validation.
-
-Send the complete Brickworks log if any of these errors appear.
+GitHub Actions builds the mod, Brickworks runtime and diagnostic XInput proxy for `x86_64-pc-windows-gnu` and uploads the `BrickRigs-SplitScreen-Install` artifact.
