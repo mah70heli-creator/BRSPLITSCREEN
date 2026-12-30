@@ -1,44 +1,43 @@
-# Brick Rigs Split Screen 0.1.1 (experimental)
+# Brick Rigs Split Screen 0.1.2 (experimental)
 
-An experimental native DLL mod for the Brick Rigs 1.11.x line. The mod uses the current `brickrust` / `brickworks` Rust modding API rather than the uploaded BR-SDK C++ headers, which are mapped to Brick Rigs 1.10.7.
+An experimental native DLL mod targeting Brick Rigs 1.11.5 through the BrickRust / Brickworks Rust modding API. The uploaded BR-SDK headers target an older game build and are not used.
 
-## What this build implements
+## What this build does
 
-- Attempts to add a **Split Screen** button to the main menu's existing native button panel. It uses the game's own menu button factory and the original Quick Game callback, so the control inherits the game's menu styling rather than drawing a fake overlay.
-- After a standalone map is loaded, enables Unreal's two-player split viewport, sets the viewport's maximum local-player count to two, enables `bOffsetPlayerGamepadIds` ("Skip Assigning Gamepad to Player 1"), and asks `UGameInstance::DebugCreatePlayer(1)` to create local player 2. This reserves Player 1 for keyboard/mouse and routes the first connected gamepad to Player 2. This first build automatically activates in standalone maps (not only when the added menu button is used).
-- Avoids creating a second local player when the active world has a network driver.
-- Uses reflected property lookup for `bUseSplitscreen`, `TwoPlayerSplitscreenLayout`, and `MaxSplitscreenPlayers`; it does not hard-code object field offsets.
+- Tries to add a **Split Screen** entry to the native main-menu button panel. It uses the existing Quick Game action; the split-screen setup activates automatically after a standalone map loads.
+- Enables Unreal's two-player split viewport and horizontal layout.
+- Sets `bOffsetPlayerGamepadIds` (Skip Assigning Gamepad to Player 1), reserving human Player 1 for keyboard/mouse and routing the first connected gamepad to human Player 2.
+- Uses Brick Rigs' local-player flow: `UGameplayStatics::CreatePlayer(Player1Controller, -1, true)`, followed by the game's `Add input mapping` function on the second controller.
+- Finds an unlocked vehicle class from `GameInstance.CarUnlocks`, spawns a second vehicle next to Player 1's vehicle, and possesses it with Player 2's controller.
+- Retries setup after map load as later player and pawn objects are constructed, because the map-load callback can occur before Player 1 is ready.
+- Refuses to inject a second local player into a world with a network driver.
 
-## Important limitations
+## Experimental status and limitations
 
-This is an **experimental first implementation**, not a verified finished release. GitHub Actions has successfully compiled the DLLs and packaged the installation ZIP, but the mod has not yet been run inside the current Brick Rigs executable.
+GitHub Actions successfully compiled the Windows DLLs and created the installation ZIP. This package has **not** been validated in a live Brick Rigs session. The current Split Screen menu entry reuses Quick Game rather than opening a separate configuration screen. The menu widget names, reflected CarUnlocks fields, controller input mapping, and second vehicle possession still require in-game testing against the user's exact game build.
 
-The Split Screen menu entry routes through the game's existing Quick Game action. This first build automatically creates player 2 in standalone maps even if the original Quick Game button was used; there is not yet a separate on/off menu toggle. The current UI integration relies on the menu retaining the reflected `WBP_Menu_C`, `GetButtonPanel`, `MenuButtonPanelWidget::CreateButton`, and `OnClickedQuickGame` names. If 1.11's UI overhaul renamed these, the mod logs that it could not add the control. The actual second-player path depends on the game accepting `DebugCreatePlayer(1)` in standalone play. With Skip Assigning Gamepad to Player 1 enabled, Player 1 remains keyboard/mouse and the first connected controller is routed to Player 2.
-
-Do not use this experimental build in online sessions as a substitute for proper network multiplayer. Back up saves and remove the DLL if the game becomes unstable.
-
-## Build with GitHub Actions
-
-1. Open the **Actions** tab in this repository and enable workflows if GitHub asks.
-2. Push a commit or run **Build Brick Rigs Split Screen** with **Run workflow**.
-3. Download the `BrickRigs-SplitScreen-Install` artifact ZIP from the successful workflow run.
-
-The workflow targets `x86_64-pc-windows-gnu` and uses BrickRust's `br_1_11` feature.
+The mod only targets standalone/local play. Do not use it as a substitute for network multiplayer. Back up existing files before installation and remove the mod if it causes instability.
 
 ## Install
 
-This DLL requires the BrickRust/Brickworks loader runtime to already be installed. Extract the artifact and copy:
+1. Close Brick Rigs.
+2. Back up any existing `brickworks.dll`, `xinput1_3.dll`, `brickrigs_splitscreen.dll`, `libgcc_s_seh-1.dll`, and `libwinpthread-1.dll`.
+3. Extract the **inner** `BrickRigs-SplitScreen-Install.zip` from the downloaded GitHub Actions artifact into the Brick Rigs installation root, preserving folders.
+4. Connect one gamepad before starting a standalone Quick Game. Player 1 should use keyboard/mouse; the first controller should be Player 2.
 
-`brickworks/brickrigs_splitscreen.dll`
+If you already have a newer Brickworks loader or XInput proxy, do not overwrite it without checking compatibility; the ZIP includes those runtime DLLs for a self-contained install.
 
-into the root of your Brick Rigs installation, preserving the included folders. The ZIP includes the mod DLL, Brickworks runtime, XInput proxy, and MinGW runtime libraries. Back up the existing files before replacing anything; do not overwrite a newer `brickworks.dll` or `xinput1_3.dll` you already use without keeping a backup.
+## Build
 
-## Current source compatibility
-
-- Target API: BrickRust `0.1.0+br1.11.5`, feature `br_1_11`.
-- Target game line: Brick Rigs 1.11.x (the `mod_info` string is set to 1.11.5 and runtime mismatch is warning-only).
-- Uploaded `BR-SDK-master.zip`: version-mapped to 1.10.7; retained as reference, not used as the build dependency.
+The GitHub Actions workflow targets `x86_64-pc-windows-gnu` and builds against BrickRust's `br_1_11` feature. Download the `BrickRigs-SplitScreen-Install` artifact from a successful run.
 
 ## Troubleshooting
 
-Check the Brickworks/BrickRust log for messages beginning with `Split Screen:`. If no menu button is present, the current game's menu widget/class names may differ from those this experimental reflection patch expects. If the button appears but no second view is created, the game may be rejecting local player creation or its local game mode may not support a second local controller.
+Check the Brickworks log for messages beginning with `Split Screen:`. In particular:
+
+- `Player 1 controller was not found`: the game mode had not created Player 1 when the retry ran.
+- `Add input mapping function was not found`: the game's Blueprint function name differs from the expected name.
+- `CarUnlocks` or vehicle-spawn messages: the current game build's reflected vehicle data differs from this implementation.
+- `Player 2 setup completed`: the mod created the second controller and possessed its spawned vehicle, but the display/input path still needs live validation.
+
+Send the complete Brickworks log if any of these errors appear.
