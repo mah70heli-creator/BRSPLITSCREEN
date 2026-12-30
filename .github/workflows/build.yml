@@ -116,7 +116,7 @@ jobs:
             cp "$DLL_PATH" package/
             cp "$DLL_PATH" package/BrickRigs/Binaries/Win64/
           done
-          cp README.md LICENSE package/
+          cp README.md LICENSE Install-SplitScreen.bat package/
           cd package
           zip -r ../BrickRigs-SplitScreen-Install.zip .
       - name: Upload mod ZIP
