@@ -147,7 +147,22 @@ unsafe fn load_sibling_brickworks(module: HINSTANCE) -> HMODULE {
         );
         append_log(module, message.as_bytes());
     } else {
-        append_log(module, b"SUCCESS: sibling brickworks.dll loaded using altered DLL search path\r\n");
+        append_log(module, b"SUCCESS: sibling brickworks.dll mapped; DllMain stayed minimal\r\n");
+        let startup = GetProcAddress(library, b"brickworks_startup\0".as_ptr());
+        if startup == 0 {
+            let error = GetLastError();
+            let message = format!("ERROR: brickworks_startup export missing; GetLastError={}\r\n", error);
+            append_log(module, message.as_bytes());
+            return core::ptr::null_mut();
+        }
+
+        append_log(module, b"INFO: calling brickworks_startup outside the Windows loader lock\r\n");
+        let startup_fn: unsafe extern "system" fn() -> BOOL = core::mem::transmute(startup);
+        if startup_fn() == 0 {
+            append_log(module, b"ERROR: brickworks_startup returned FALSE\r\n");
+            return core::ptr::null_mut();
+        }
+        append_log(module, b"SUCCESS: brickworks_startup completed\r\n");
     }
     library
 }
