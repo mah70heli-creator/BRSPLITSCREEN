@@ -148,3 +148,59 @@ universal = universal.replace(old_puts, new_puts, 1)
 universal_path.write_text(universal)
 
 print("Patched Brickworks: absolute install-root log path, safe log-open failure, and executable-relative mod discovery.")
+
+
+# Keep DLL_PROCESS_ATTACH minimal. The original Brickworks implementation
+# performed hook initialization and mod loading inside DllMain, under the
+# Windows loader lock. Expose an explicit startup function for the proxy to
+# call after LoadLibraryExA has returned.
+win32_path = ROOT / "brickworks_impl" / "src" / "win32.rs"
+win32 = win32_path.read_text()
+if "pub unsafe extern \"system\" fn brickworks_startup()" not in win32:
+    start = win32.find("#[no_mangle]\nunsafe extern \"system\" fn DllMain(")
+    end = win32.find("\nstatic mut BASE_ADDRESS", start)
+    if start < 0 or end < 0:
+        raise SystemExit("Brickworks Win32 DllMain boundaries changed; refusing blind patch")
+    replacement = r"""
+#[no_mangle]
+pub unsafe extern "system" fn brickworks_startup() -> BOOL {
+    static mut INITED: bool = false;
+    if INITED {
+        return 1;
+    }
+
+    let module = GetModuleHandleA(core::ptr::null());
+    if module.is_null() {
+        return 0;
+    }
+    let process = GetCurrentProcess();
+    let mut modinfo: MODULEINFO = zeroed();
+    if GetModuleInformation(process, module, &mut modinfo, size_of::<MODULEINFO>() as u32) == 0
+        || modinfo.base.is_null()
+        || modinfo.size == 0
+    {
+        return 0;
+    }
+
+    BASE_ADDRESS = modinfo.base;
+    BASE_SIZE = modinfo.size as usize;
+    INITED = true;
+    brickworks_init();
+    1
+}
+
+#[no_mangle]
+unsafe extern "system" fn DllMain(
+    _hinstance: HINSTANCE,
+    _reason: DWORD,
+    _reserved: LPVOID,
+) -> BOOL {
+    // No Rust runtime, hooks, file scans, or mod initialization under loader lock.
+    1
+}
+"""
+    win32 = win32[:start] + replacement + win32[end:]
+    win32 = win32.replace("use crate::win_universal::brickworks_deinit;\n", "", 1)
+    win32_path.write_text(win32)
+
+print("Patched Brickworks startup: DllMain is minimal; explicit brickworks_startup runs after LoadLibrary.")
