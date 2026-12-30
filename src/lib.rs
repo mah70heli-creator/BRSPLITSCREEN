@@ -18,20 +18,22 @@ use brickrust::ue::coreuobject::GObjects;
 set_module_name!(b"brickrigs_splitscreen\0");
 
 const TARGET_GAME_VERSION: &[u8] = b"1.11.5\0";
-const PLAYER_TWO_CONTROLLER_ID: i32 = 1;
 const MAX_SPLITSCREEN_PLAYERS: i32 = 2;
 // Unreal Engine's ETwoPlayerSplitScreenType: Horizontal = 0, Vertical = 1.
 const TWO_PLAYER_LAYOUT: u8 = 0;
 
 static mut MAIN_MENU: *mut UObject = core::ptr::null_mut();
 static mut MENU_BUTTON_ADDED: bool = false;
+static mut SPLIT_SCREEN_PENDING: bool = false;
+static mut SPLIT_SCREEN_CREATING: bool = false;
+static mut OBJECTS_UNTIL_RETRY: u32 = 0;
 
 #[no_mangle]
 pub extern "C" fn mod_info() -> ModInfo {
     ModInfo {
         name: b"Brick Rigs Split Screen\0".as_ptr(),
         description: b"Adds a Split Screen entry and creates a second local player for standalone maps. Experimental for Brick Rigs 1.11.x.\0".as_ptr(),
-        version: b"0.1.1\0".as_ptr(),
+        version: b"0.1.2\0".as_ptr(),
         game_version: TARGET_GAME_VERSION.as_ptr(),
         authors: b"OpenAI\0".as_ptr(),
     }
@@ -514,11 +516,11 @@ unsafe fn spawn_and_possess_second_player_car(
     true
 }
 
-unsafe fn create_second_local_player() {
+unsafe fn create_second_local_player() -> bool {
     let game_instance = find_active_game_instance();
     if game_instance.is_null() {
         br_print!("Split Screen: active GameInstance was not found");
-        return;
+        return false;
     }
 
     let instance = game_instance as *mut UGameInstance;
@@ -527,12 +529,12 @@ unsafe fn create_second_local_player() {
     let player_one_local = get_local_player(game_instance, 0);
     if player_one_local.is_null() {
         br_print!("Split Screen: Player 1 local player was not found");
-        return;
+        return false;
     }
     let player_one_controller = find_player_controller_for_local_player(player_one_local);
     if player_one_controller.is_null() {
         br_print!("Split Screen: Player 1 controller was not found");
-        return;
+        return false;
     }
 
     let mut player_two_controller = core::ptr::null_mut();
@@ -544,7 +546,7 @@ unsafe fn create_second_local_player() {
         let gameplay_statics = find_gameplay_statics_default_object();
         if gameplay_statics.is_null() || !has_function(gameplay_statics, "CreatePlayer") {
             br_print!("Split Screen: UGameplayStatics.CreatePlayer was not found");
-            return;
+            return false;
         }
 
         // This is the Brick Rigs-specific path used by the working split-screen
@@ -563,14 +565,14 @@ unsafe fn create_second_local_player() {
                 "Split Screen: UGameplayStatics.CreatePlayer returned null (local players {})",
                 (*instance).LocalPlayers.num
             );
-            return;
+            return false;
         }
         br_print!("Split Screen: UGameplayStatics.CreatePlayer created controller 2");
     }
 
     if player_two_controller.is_null() {
         br_print!("Split Screen: Player 2 controller could not be resolved");
-        return;
+        return false;
     }
 
     // Brick Rigs requires this Blueprint input-mapping function on each newly
@@ -593,7 +595,7 @@ unsafe fn create_second_local_player() {
         game_instance,
         player_one_controller,
         player_two_controller,
-    );
+    )
 }
 
 unsafe fn object_weak_reference(object: *mut UObject) -> Option<WeakObjectPtr> {
@@ -697,6 +699,41 @@ unsafe fn on_object_constructed(_params: *mut FStaticConstructObjectParameters, 
     if !MAIN_MENU.is_null() && !MENU_BUTTON_ADDED {
         add_main_menu_button(MAIN_MENU);
     }
+
+    // LoadMap can complete before Brick Rigs has spawned Player 1's controller
+    // and vehicle pawn. Retry on later UObject construction events instead of
+    // abandoning the split-screen setup after one early attempt.
+    if SPLIT_SCREEN_PENDING && !SPLIT_SCREEN_CREATING {
+        let player_related = (*object).IsA_str("PlayerController")
+            || (*object).IsA_str("Pawn");
+        if player_related {
+            try_create_player_two();
+        } else {
+            OBJECTS_UNTIL_RETRY = OBJECTS_UNTIL_RETRY.wrapping_add(1);
+            if OBJECTS_UNTIL_RETRY >= 32 {
+                OBJECTS_UNTIL_RETRY = 0;
+                try_create_player_two();
+            }
+        }
+    }
+}
+
+unsafe fn try_create_player_two() {
+    if !SPLIT_SCREEN_PENDING || SPLIT_SCREEN_CREATING {
+        return;
+    }
+    if !current_game_is_standalone() {
+        return;
+    }
+
+    SPLIT_SCREEN_CREATING = true;
+    let complete = create_second_local_player();
+    SPLIT_SCREEN_CREATING = false;
+
+    if complete {
+        SPLIT_SCREEN_PENDING = false;
+        br_print!("Split Screen: Player 2 setup completed");
+    }
 }
 
 unsafe fn on_engine_initialized() {
@@ -712,6 +749,10 @@ unsafe fn on_map_loaded() {
     // standalone maps. The additional main-menu entry launches the same
     // Quick Game flow and uses the same local-player path.
     if current_game_is_standalone() {
-        create_second_local_player();
+        SPLIT_SCREEN_PENDING = true;
+        OBJECTS_UNTIL_RETRY = 0;
+        try_create_player_two();
+    } else {
+        SPLIT_SCREEN_PENDING = false;
     }
 }
