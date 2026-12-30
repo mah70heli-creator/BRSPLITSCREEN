@@ -55,22 +55,13 @@ mkdir "%BACKUP%" >nul 2>&1
 
 echo Backing up existing files to:
 echo %BACKUP%
-for %%F in (
-    "%DEST%BrickRigs\Binaries\Win64\brickworks.dll"
-    "%DEST%BrickRigs\Binaries\Win64\xinput1_3.dll"
-    "%DEST%BrickRigs\Binaries\Win64\libgcc_s_seh-1.dll"
-    "%DEST%BrickRigs\Binaries\Win64\libwinpthread-1.dll"
-    "%DEST%brickworks\brickrigs_splitscreen.dll"
-    "%DEST%libgcc_s_seh-1.dll"
-    "%DEST%libwinpthread-1.dll"
-) do (
-    if exist "%%~F" (
-        for %%P in ("%%~F") do (
-            if not exist "%BACKUP%%%~dpP" mkdir "%BACKUP%%%~dpP" >nul 2>&1
-        )
-        copy /y "%%~F" "%BACKUP%\" >nul
-    )
-)
+if exist "%DEST%BrickRigs\Binaries\Win64\brickworks.dll" copy /y "%DEST%BrickRigs\Binaries\Win64\brickworks.dll" "%BACKUP%\Win64-brickworks.dll" >nul
+if exist "%DEST%BrickRigs\Binaries\Win64\xinput1_3.dll" copy /y "%DEST%BrickRigs\Binaries\Win64\xinput1_3.dll" "%BACKUP%\Win64-xinput1_3.dll" >nul
+if exist "%DEST%BrickRigs\Binaries\Win64\libgcc_s_seh-1.dll" copy /y "%DEST%BrickRigs\Binaries\Win64\libgcc_s_seh-1.dll" "%BACKUP%\Win64-libgcc_s_seh-1.dll" >nul
+if exist "%DEST%BrickRigs\Binaries\Win64\libwinpthread-1.dll" copy /y "%DEST%BrickRigs\Binaries\Win64\libwinpthread-1.dll" "%BACKUP%\Win64-libwinpthread-1.dll" >nul
+if exist "%DEST%brickworks\brickrigs_splitscreen.dll" copy /y "%DEST%brickworks\brickrigs_splitscreen.dll" "%BACKUP%\brickrigs_splitscreen.dll" >nul
+if exist "%DEST%libgcc_s_seh-1.dll" copy /y "%DEST%libgcc_s_seh-1.dll" "%BACKUP%\root-libgcc_s_seh-1.dll" >nul
+if exist "%DEST%libwinpthread-1.dll" copy /y "%DEST%libwinpthread-1.dll" "%BACKUP%\root-libwinpthread-1.dll" >nul
 
 echo Installing mod and runtime files...
 if not exist "%DEST%brickworks" mkdir "%DEST%brickworks"
