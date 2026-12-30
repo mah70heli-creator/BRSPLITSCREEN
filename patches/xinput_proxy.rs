@@ -40,6 +40,7 @@ unsafe extern "system" {
     ) -> HANDLE;
     fn WriteFile(file: HANDLE, buffer: *const c_void, bytes: DWORD, written: *mut DWORD, overlapped: LPVOID) -> BOOL;
     fn CloseHandle(handle: HANDLE) -> BOOL;
+    fn AddVectoredExceptionHandler(first: u32, handler: Option<unsafe extern "system" fn(*mut ExceptionPointers) -> i32>) -> *mut c_void;
     fn CreateThread(
         attributes: LPVOID,
         stack_size: usize,
@@ -50,6 +51,11 @@ unsafe extern "system" {
     ) -> HANDLE;
 }
 
+#[repr(C)]
+struct ExceptionRecord { code: DWORD, flags: DWORD, nested: *mut ExceptionRecord, address: *mut c_void, parameter_count: DWORD, _padding: DWORD, information: [usize; 15] }
+#[repr(C)]
+struct ExceptionPointers { record: *mut ExceptionRecord, context: *mut c_void }
+static mut PROXY_MODULE: HINSTANCE = core::ptr::null_mut();
 static mut XInputEnableFn: usize = 0;
 static mut XInputGetBatteryInformationFn: usize = 0;
 static mut XInputGetCapabilitiesFn: usize = 0;
@@ -99,6 +105,15 @@ unsafe fn append_log(module: HINSTANCE, message: &[u8]) {
     CloseHandle(file);
 }
 
+unsafe extern "system" fn crash_diagnostic_handler(info: *mut ExceptionPointers) -> i32 {
+    if info.is_null() || (*info).record.is_null() { return 0; }
+    let record = &*(*info).record;
+    if record.code == 0xC0000005 || record.code == 0xC000001D || record.code == 0xC00000FD {
+        let message = format!("CRASH DIAGNOSTIC: exception=0x{:08X}, address={:p}\r\n", record.code, record.address);
+        append_log(PROXY_MODULE, message.as_bytes());
+    }
+    0
+}
 unsafe fn load_sibling_brickworks(module: HINSTANCE) -> HMODULE {
     let mut path = [0u8; 32768];
     let length = GetModuleFileNameA(module, path.as_mut_ptr(), path.len() as DWORD) as usize;
@@ -194,8 +209,13 @@ unsafe extern "system" fn DllMain(
 ) -> BOOL {
     match reason {
         DLL_PROCESS_ATTACH => {
-            append_log(hinstance, b"Brick Rigs Split Screen loader: xinput1_3 proxy attached\r\n");
-
+            PROXY_MODULE = hinstance;
+            let handler = AddVectoredExceptionHandler(1, Some(crash_diagnostic_handler));
+            if handler.is_null() {
+                append_log(hinstance, b"WARNING: vectored crash diagnostics could not be installed\r\n");
+            } else {
+                append_log(hinstance, b"INFO: vectored crash diagnostics installed\r\n");
+            }
             let xinput = load_system_xinput(hinstance);
             if !xinput.is_null() {
                 XInputEnableFn = GetProcAddress(xinput, b"XInputEnable\0".as_ptr());
