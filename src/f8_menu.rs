@@ -77,8 +77,15 @@ struct WndClassW {
     lpszClassName: *const u16,
 }
 
+#[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetModuleHandleW(name: *const u16) -> HINSTANCE;
+    fn Sleep(milliseconds: u32);
+    fn OutputDebugStringW(text: *const u16);
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
     fn RegisterClassW(class: *const WndClassW) -> u16;
     fn CreateWindowExW(
         ex_style: u32,
@@ -100,14 +107,12 @@ unsafe extern "system" {
     fn SetForegroundWindow(hwnd: HWND) -> i32;
     fn IsWindowVisible(hwnd: HWND) -> i32;
     fn GetAsyncKeyState(key: i32) -> i16;
-    fn Sleep(milliseconds: u32);
     fn PeekMessageW(msg: *mut Msg, hwnd: HWND, min: u32, max: u32, remove: u32) -> i32;
     fn TranslateMessage(msg: *const Msg) -> i32;
     fn DispatchMessageW(msg: *const Msg) -> isize;
     fn SendMessageW(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> isize;
     fn GetDlgItem(hwnd: HWND, id: i32) -> HWND;
     fn SetWindowTextW(hwnd: HWND, text: *const u16) -> i32;
-    fn OutputDebugStringW(text: *const u16);
 }
 
 fn wide(value: &str) -> Vec<u16> {
