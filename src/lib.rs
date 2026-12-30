@@ -424,7 +424,8 @@ unsafe fn spawn_and_possess_second_player_car(
     player_one_controller: *mut UObject,
     player_two_controller: *mut UObject,
 ) -> bool {
-    let world = GWorld() as *mut UObject;
+    let world_ptr = GWorld() as *mut brickrust::ue::gameplay::world::UWorld;
+    let world = world_ptr as *mut UObject;
     if world.is_null() {
         br_print!("Split Screen: cannot spawn player 2 vehicle because GWorld is null");
         return false;
