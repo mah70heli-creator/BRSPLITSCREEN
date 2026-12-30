@@ -28,11 +28,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mingw-w64
+      - name: Patch Brickworks loader diagnostics and mod discovery
+        run: python3 scripts/patch_brickrust.py
+      - name: Install diagnostic XInput proxy source
+        run: cp patches/xinput_proxy.rs brickrust-src/xinput_proxy/src/lib.rs
       - name: Add mod to BrickRust workspace
         shell: bash
         run: |
           mkdir -p brickrust-src/mods/brickrigs_splitscreen/src
           cp src/lib.rs brickrust-src/mods/brickrigs_splitscreen/src/lib.rs
+          cp src/f8_menu.rs brickrust-src/mods/brickrigs_splitscreen/src/f8_menu.rs
           cat > brickrust-src/mods/brickrigs_splitscreen/Cargo.toml <<'EOF'
           [package]
           name = "brickrigs_splitscreen"
@@ -109,6 +114,7 @@ jobs:
             fi
             test -n "$DLL_PATH" && test -f "$DLL_PATH"
             cp "$DLL_PATH" package/
+            cp "$DLL_PATH" package/BrickRigs/Binaries/Win64/
           done
           cp README.md LICENSE package/
           cd package
