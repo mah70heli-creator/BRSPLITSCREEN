@@ -89,7 +89,39 @@ jobs:
           IMPORT_LIB="$(find "$TARGET/build" -type f -name libbrickworks.dll.a | head -n 1)"
           test -n "$IMPORT_LIB"
           mkdir -p "$TARGET/build/deps"
-          cp "$IMPORT_LIB" "$TARGET/build/deps/libbrickworks.dll.a"
+          # The normal import library exports DllMain too. When the mod is
+          # linked against it, MinGW resolves the mod DLL's own entrypoint
+          # symbol to Brickworks, making the mod import DllMain from the
+          # runtime. That creates the exact missing-entrypoint dialog on
+          # some loader paths. Keep DllMain exported by brickworks.dll for
+          # Windows, but omit it from the import library used by the mod.
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          dll = Path("target/x86_64-pc-windows-gnu/release/brickworks.dll")
+          if not dll.exists():
+              matches = list(Path("target/x86_64-pc-windows-gnu/release").rglob("brickworks.dll"))
+              if not matches:
+                  raise SystemExit("Built brickworks.dll not found for import-library generation")
+              dll = matches[0]
+          output = subprocess.check_output(["x86_64-w64-mingw32-objdump", "-p", str(dll)], text=True)
+          block = output.split("[Ordinal/Name Pointer] Table", 1)[1].split("The Function Table", 1)[0]
+          names = []
+          for line in block.splitlines():
+              match = re.search(r"\b\d+\s+([A-Za-z_][A-Za-z0-9_@?$]*)\s*$", line)
+              if match and match.group(1) != "DllMain":
+                  names.append(match.group(1))
+          if not names:
+              raise SystemExit("No named Brickworks exports found")
+          definition = Path("brickworks-no-dllmain.def")
+          definition.write_text("LIBRARY brickworks.dll\nEXPORTS\n" + "".join(f"  {name}\n" for name in names))
+          subprocess.run([
+              "x86_64-w64-mingw32-dlltool", "--dllname", "brickworks.dll",
+              "--input-def", str(definition), "--output-lib",
+              "target/x86_64-pc-windows-gnu/release/build/deps/libbrickworks.dll.a"
+          ], check=True)
+          print(f"Generated mod import library with {len(names)} exports; DllMain intentionally excluded.")
+          PY
       - name: Build split-screen mod and XInput proxy
         working-directory: brickrust-src
         run: |
