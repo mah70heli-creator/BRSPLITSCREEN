@@ -17,10 +17,15 @@ const FILE_SHARE_READ: DWORD = 0x00000001;
 const FILE_SHARE_WRITE: DWORD = 0x00000002;
 const OPEN_ALWAYS: DWORD = 4;
 const FILE_ATTRIBUTE_NORMAL: DWORD = 0x00000080;
+const INVALID_FILE_ATTRIBUTES: DWORD = 0xFFFFFFFF;
+const LOAD_WITH_ALTERED_SEARCH_PATH: DWORD = 0x00000008;
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn LoadLibraryA(lib: LPCSTR) -> HMODULE;
+    fn LoadLibraryExA(lib: LPCSTR, file: HANDLE, flags: DWORD) -> HMODULE;
+    fn GetLastError() -> DWORD;
+    fn GetFileAttributesA(filename: LPCSTR) -> DWORD;
     fn GetProcAddress(lib: HMODULE, proc: LPCSTR) -> usize;
     fn GetModuleFileNameA(module: HINSTANCE, filename: *mut u8, size: DWORD) -> DWORD;
     fn GetSystemDirectoryA(buffer: *mut u8, size: DWORD) -> DWORD;
@@ -90,10 +95,11 @@ unsafe fn load_sibling_brickworks(module: HINSTANCE) -> HMODULE {
     let mut path = [0u8; 32768];
     let length = GetModuleFileNameA(module, path.as_mut_ptr(), path.len() as DWORD) as usize;
     if length == 0 || length >= path.len() {
-        append_log(module, b"ERROR: could not resolve xinput1_3.dll module path\r\n");
+        append_log(module, b"ERROR: GetModuleFileNameA could not resolve xinput1_3.dll module path\r\n");
         return core::ptr::null_mut();
     }
 
+    let module_path = String::from_utf8_lossy(&path[..length]).into_owned();
     let mut folder_end = length;
     while folder_end > 0 && path[folder_end - 1] != b'\\' && path[folder_end - 1] != b'/' {
         folder_end -= 1;
@@ -105,11 +111,35 @@ unsafe fn load_sibling_brickworks(module: HINSTANCE) -> HMODULE {
     }
     path[folder_end..folder_end + library_name.len()].copy_from_slice(library_name);
 
-    let library = LoadLibraryA(path.as_ptr());
+    let attempted_path = String::from_utf8_lossy(&path[..folder_end + library_name.len() - 1]).into_owned();
+    let attributes = GetFileAttributesA(path.as_ptr());
+    let exists = attributes != INVALID_FILE_ATTRIBUTES;
+
+    let mut message = format!(
+        "INFO: proxy module path: {}\r\nINFO: attempting Brickworks path: {}\r\nINFO: brickworks.dll exists at target path: {}\r\n",
+        module_path,
+        attempted_path,
+        exists
+    );
+    append_log(module, message.as_bytes());
+
+    // LOAD_WITH_ALTERED_SEARCH_PATH makes Windows resolve Brickworks' dependent
+    // DLLs from the directory containing brickworks.dll before falling back to
+    // the process/system search paths. This is important for the MinGW runtime.
+    let library = LoadLibraryExA(
+        path.as_ptr(),
+        core::ptr::null_mut(),
+        LOAD_WITH_ALTERED_SEARCH_PATH,
+    );
     if library.is_null() {
-        append_log(module, b"ERROR: LoadLibraryA of sibling brickworks.dll failed\r\n");
+        let error = GetLastError();
+        message = format!(
+            "ERROR: LoadLibraryExA(brickworks.dll) failed; GetLastError={}\r\n",
+            error
+        );
+        append_log(module, message.as_bytes());
     } else {
-        append_log(module, b"SUCCESS: sibling brickworks.dll loaded\r\n");
+        append_log(module, b"SUCCESS: sibling brickworks.dll loaded using altered DLL search path\r\n");
     }
     library
 }
