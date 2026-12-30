@@ -53,7 +53,7 @@ unsafe fn load_mods() {
         }
         // Brick Rigs ships the executable under BrickRigs/Binaries/Win64.
         // The mod directory documented by BrickRust is beside the BrickRigs folder.
-        if let Some(install_root) = exe.ancestors().nth(4) {
+        if let Some(install_root) = exe.ancestors().nth(3) {
             candidates.push(install_root.join("brickworks"));
             candidates.push(install_root.join("BrickRigs").join("Binaries").join("Win64").join("brickworks"));
             candidates.push(install_root.join("BrickRigs").join("Mods"));
@@ -109,7 +109,7 @@ new_logger = r'''pub(crate) unsafe fn get_logger() -> *mut () {
         // process working directory, which varies with Steam launch settings.
         let path = std::env::current_exe()
             .ok()
-            .and_then(|exe| exe.ancestors().nth(4).map(|root| root.join("brickworks.txt")))
+            .and_then(|exe| exe.ancestors().nth(3).map(|root| root.join("brickworks.txt")))
             .unwrap_or_else(|| PathBuf::from("brickworks.txt"));
 
         if let Ok(path) = CString::new(path.to_string_lossy().as_bytes()) {
