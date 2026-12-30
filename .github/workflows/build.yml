@@ -108,7 +108,7 @@ jobs:
           block = output.split("[Ordinal/Name Pointer] Table", 1)[1].split("The Function Table", 1)[0]
           names = []
           for line in block.splitlines():
-              match = re.search(r"\b\d+\s+([A-Za-z_][A-Za-z0-9_@?$]*)\s*$", line)
+              match = re.search(r"\[\s*\d+\s*\]\s+([A-Za-z_][A-Za-z0-9_@?$]*)\s*$", line)
               if match and match.group(1) != "DllMain":
                   names.append(match.group(1))
           if not names:
