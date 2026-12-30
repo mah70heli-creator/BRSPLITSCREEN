@@ -18,6 +18,7 @@ const FILE_SHARE_WRITE: DWORD = 0x00000002;
 const OPEN_ALWAYS: DWORD = 4;
 const FILE_ATTRIBUTE_NORMAL: DWORD = 0x00000080;
 
+#[link(name = "kernel32")]
 unsafe extern "system" {
     fn LoadLibraryA(lib: LPCSTR) -> HMODULE;
     fn GetProcAddress(lib: HMODULE, proc: LPCSTR) -> usize;
