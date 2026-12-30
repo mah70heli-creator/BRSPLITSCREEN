@@ -155,13 +155,13 @@ unsafe fn load_sibling_brickworks(module: HINSTANCE) -> HMODULE {
 
 unsafe extern "system" fn load_brickworks_worker(parameter: LPVOID) -> DWORD {
     let module = parameter as HINSTANCE;
-    append_log(module, b"INFO: asynchronous Brickworks loader worker started\\r\\n");
+    append_log(module, b"INFO: asynchronous Brickworks loader worker started\r\n");
     let library = load_sibling_brickworks(module);
     if library.is_null() {
-        append_log(module, b"ERROR: Brickworks runtime did not initialize; F8 menu will not be available\\r\\n");
+        append_log(module, b"ERROR: Brickworks runtime did not initialize; F8 menu will not be available\r\n");
         return 1;
     }
-    append_log(module, b"SUCCESS: Brickworks runtime initialization finished\\r\\n");
+    append_log(module, b"SUCCESS: Brickworks runtime initialization finished\r\n");
     0
 }
 
@@ -222,12 +222,12 @@ unsafe extern "system" fn DllMain(
             if worker.is_null() {
                 let error = GetLastError();
                 let message = format!(
-                    "ERROR: could not start Brickworks loader thread; GetLastError={}\\r\\n",
+                    "ERROR: could not start Brickworks loader thread; GetLastError={}\r\n",
                     error
                 );
                 append_log(hinstance, message.as_bytes());
             } else {
-                append_log(hinstance, b"INFO: Brickworks loader worker queued; proxy DllMain returning\\r\\n");
+                append_log(hinstance, b"INFO: Brickworks loader worker queued; proxy DllMain returning\r\n");
                 CloseHandle(worker);
             }
         }
