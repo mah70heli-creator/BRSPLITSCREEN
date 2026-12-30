@@ -1,4 +1,4 @@
-name: Build Brick Rigs Split Screen
+name: Build Brick Rigs Split Screen (diagnostic path fix)
 
 on:
   push:
