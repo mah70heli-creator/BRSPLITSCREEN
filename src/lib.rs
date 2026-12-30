@@ -15,12 +15,13 @@ use brickrust::ue::gameplay::instance::UGameInstance;
 use brickrust::ue::gameplay::world::GWorld;
 use brickrust::ue::coreuobject::GObjects;
 
+mod f8_menu;
+
 set_module_name!(b"brickrigs_splitscreen\0");
 
 const TARGET_GAME_VERSION: &[u8] = b"1.11.5\0";
 const MAX_SPLITSCREEN_PLAYERS: i32 = 2;
 // Unreal Engine's ETwoPlayerSplitScreenType: Horizontal = 0, Vertical = 1.
-const TWO_PLAYER_LAYOUT: u8 = 0;
 
 static mut MAIN_MENU: *mut UObject = core::ptr::null_mut();
 static mut MENU_BUTTON_ADDED: bool = false;
@@ -33,7 +34,7 @@ pub extern "C" fn mod_info() -> ModInfo {
     ModInfo {
         name: b"Brick Rigs Split Screen\0".as_ptr(),
         description: b"Adds a Split Screen entry and creates a second local player for standalone maps. Experimental for Brick Rigs 1.11.x.\0".as_ptr(),
-        version: b"0.1.2\0".as_ptr(),
+        version: b"0.1.3\0".as_ptr(),
         game_version: TARGET_GAME_VERSION.as_ptr(),
         authors: b"OpenAI\0".as_ptr(),
     }
@@ -45,7 +46,7 @@ pub unsafe extern "C" fn mod_init() {
     brickrust::hook_construct_uobject(on_object_constructed);
     brickrust::hook_post_engine_init(on_engine_initialized);
     brickrust::hook_post_load_map(on_map_loaded);
-    br_print!("Brick Rigs Split Screen 0.1.1 initialized; P1=keyboard/mouse, P2=gamepad");
+    br_print!("Brick Rigs Split Screen 0.1.3 initialized; press F8 for settings; P1=keyboard/mouse, P2=gamepad");
 }
 
 #[repr(C)]
@@ -166,7 +167,7 @@ unsafe fn configure_split_viewport(game_instance: *mut UObject) {
         }
         if (*object).IsA_str("GameMapsSettings") {
             set_property(object, "bUseSplitscreen", true);
-            set_property(object, "TwoPlayerSplitscreenLayout", TWO_PLAYER_LAYOUT);
+            set_property(object, "TwoPlayerSplitscreenLayout", f8_menu::SPLIT_SCREEN_LAYOUT.load(core::sync::atomic::Ordering::SeqCst));
             // Reserve local player 0 for keyboard/mouse. The first connected
             // gamepad is assigned to local player 1 (the second split-screen view).
             input_mapping_configured |= set_property(object, "bOffsetPlayerGamepadIds", true);
@@ -703,6 +704,13 @@ unsafe fn on_object_constructed(_params: *mut FStaticConstructObjectParameters, 
     // LoadMap can complete before Brick Rigs has spawned Player 1's controller
     // and vehicle pawn. Retry on later UObject construction events instead of
     // abandoning the split-screen setup after one early attempt.
+    if f8_menu::START_REQUESTED.swap(false, core::sync::atomic::Ordering::SeqCst) {
+        SPLIT_SCREEN_PENDING = true;
+        OBJECTS_UNTIL_RETRY = 0;
+        br_print!("Split Screen: F8 menu requested split-screen activation");
+        try_create_player_two();
+    }
+
     if SPLIT_SCREEN_PENDING && !SPLIT_SCREEN_CREATING {
         let player_related = (*object).IsA_str("PlayerController")
             || (*object).IsA_str("Pawn");
@@ -738,8 +746,9 @@ unsafe fn try_create_player_two() {
 
 unsafe fn on_engine_initialized() {
     brickrust::warn_version_mismatch!();
+    f8_menu::start_f8_menu();
     try_add_menu_button();
-    br_print!("Split Screen: engine initialization complete");
+    br_print!("Split Screen: engine initialization complete; F8 menu thread started");
 }
 
 unsafe fn on_map_loaded() {
@@ -748,11 +757,15 @@ unsafe fn on_map_loaded() {
     // This experimental version enables split-screen automatically in
     // standalone maps. The additional main-menu entry launches the same
     // Quick Game flow and uses the same local-player path.
-    if current_game_is_standalone() {
+    if current_game_is_standalone()
+        && f8_menu::SPLIT_SCREEN_ENABLED.load(core::sync::atomic::Ordering::SeqCst) {
         SPLIT_SCREEN_PENDING = true;
         OBJECTS_UNTIL_RETRY = 0;
+        f8_menu::START_REQUESTED.store(false, core::sync::atomic::Ordering::SeqCst);
+        br_print!("Split Screen: enabled; starting Player 2 setup");
         try_create_player_two();
     } else {
         SPLIT_SCREEN_PENDING = false;
+        br_print!("Split Screen: disabled by F8 settings or game is not standalone");
     }
 }
